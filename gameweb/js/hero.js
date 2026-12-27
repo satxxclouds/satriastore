@@ -1,0 +1,66 @@
+// Karakter sprite 4 arah: depan, samping (dicerminkan untuk kiri), belakang
+window.Hero = (() => {
+  const T = THREE, PI = Math.PI;
+  const CW = 368, CH = 272, STAND = 236, FOOT = 8, COLS = 6, HEIGHT = 3.05;
+  const COLOR = { ksatria: 0x55c8ff, bayangan: 0xff4d5e, penyihir: 0xb47bff, putih: 0xffd24d, merah: 0xff6fbf };
+
+  function create(id, image) {
+    const tex = new T.Texture(image); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
+    const sy = HEIGHT * CH / STAND, sx = sy * CW / CH;
+    const mk = extra => {
+      const s = new T.Sprite(new T.SpriteMaterial(Object.assign({ map: tex, alphaTest: .3, toneMapped: false, fog: false }, extra)));
+      s.center.set(.5, FOOT / CH); s.scale.set(sx, sy, 1); return s;
+    };
+    const body = mk(), ghost = mk({ transparent: true, opacity: .36, depthFunc: T.GreaterDepth, depthWrite: false });
+    ghost.renderOrder = 10;
+    const root = new T.Group(); root.add(body, ghost);
+
+    let row = 0, flip = false, walk = 0;
+    function frame(col) {
+      tex.repeat.set((flip ? -1 : 1) / COLS, 1 / 3);
+      tex.offset.set((col + (flip ? 1 : 0)) / COLS, 1 - (row + 1) / 3);
+    }
+    // swing: 0..1 selama menebas (-1 = tidak)
+    function pose(dt, time, moving, run, swing, dx, dz) {
+      // baris: 0 depan, 1 samping, 2 belakang (gambar samping menghadap kanan)
+      if (Math.abs(dx) > Math.abs(dz) * .85) { row = 1; flip = dx < 0; } else { row = dz >= 0 ? 0 : 2; flip = false; }
+      walk = moving ? walk + dt * (run ? 14 : 9) : 0;
+      const step = moving ? (walk | 0) % 4 : -1;
+      frame(swing >= 0 ? 5 : step + 1);
+      const bob = moving ? Math.abs(Math.sin(walk * PI / 2)) * .1 : 0;
+      const breathe = moving ? 0 : Math.sin(time * 2.6) * .012;
+      let lean = moving && row === 1 ? (flip ? 1 : -1) * (run ? .09 : .035) : moving ? Math.sin(walk * PI / 2) * .035 : 0;
+      if (swing >= 0) lean = (row === 1 ? (flip ? 1 : -1) * .2 : (dz < 0 ? .16 : -.16)) * Math.sin(Math.min(1, swing) * PI);
+      for (const s of [body, ghost]) { s.material.rotation = lean; s.scale.set(sx, sy * (1 + breathe), 1); s.position.y = bob; }
+    }
+    // animasi terhisap portal
+    function warp(spin, size) {
+      for (const s of [body, ghost]) { s.material.rotation = spin * spin * 14; s.scale.set(sx * size, sy * size, 1); s.position.y = spin * 1.4; }
+    }
+    pose(0, 0, false, false, -1, 0, 1);
+    return { root, pose, warp, color: COLOR[id] || 0x6fd6ff, dispose: () => { tex.dispose(); body.material.dispose(); ghost.material.dispose(); } };
+  }
+
+  // ---------- efek tebasan: bulan sabit yang menyapu ----------
+  function slashFx(range, color) {
+    const span = 2.9, mat = new T.ShaderMaterial({
+      uniforms: { c: { value: new T.Color(color) }, p: { value: 0 }, r: { value: range }, span: { value: span } },
+      transparent: true, depthWrite: false, side: T.DoubleSide,
+      vertexShader: 'varying vec3 q;void main(){q=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `uniform vec3 c;uniform float p,r,span;varying vec3 q;void main(){
+        float u=atan(-q.z,q.x)/span+.5, d=length(q.xz)/r;
+        float head=min(1.,p*1.7), back=head-u; if(back<0.) discard;
+        float tail=exp(-back*2.), thick=mix(.3,.9,clamp(back*1.4,0.,1.));
+        float band=smoothstep(thick,1.,d)*(1.-smoothstep(.97,1.03,d));
+        float a=min(1.,band*tail*1.5)*(1.-smoothstep(.6,1.,p))*smoothstep(0.,.07,u);
+        vec3 col=mix(c,vec3(1.),smoothstep(.55,1.,band*tail*1.3));
+        gl_FragColor=vec4(col,a);
+        #include <colorspace_fragment>
+      }`,
+    });
+    const geo = new T.RingGeometry(range * .35, range * 1.05, 48, 1, -span / 2, span).rotateX(-PI / 2);
+    const m = new T.Mesh(geo, mat); m.renderOrder = 5; return m;
+  }
+
+  return { create, slashFx };
+})();

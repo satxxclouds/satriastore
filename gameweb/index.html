@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Petualangan Koin Tersembunyi</title>
+<link rel="stylesheet" href="css/font.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/lobby.css">
+<link rel="stylesheet" href="css/hud.css">
+<link rel="stylesheet" href="css/notif.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="tint"></div>
+<div id="flash"></div>
+
+<div id="hud" class="hidden">
+  <div class="top-left panel">
+    <img id="face" alt="">
+    <div>
+      <div id="hearts"></div>
+      <div class="coins"><i class="coin-ic"></i><b id="coinText">0 / 10</b></div>
+      <div id="coinBar"><b></b></div>
+    </div>
+  </div>
+  <div class="top-right">
+    <button id="pauseBtn" class="small" aria-label="Jeda">II</button>
+    <canvas id="minimap" width="150" height="150"></canvas>
+  </div>
+  <div id="bossBar" class="hidden"><b id="bossName"></b><i><s id="bossFill"></s></i></div>
+  <div id="tut" class="hidden"><small id="tutStep"></small><p id="tutText"></p><button id="tutSkip">Lewati</button></div>
+  <div id="sense"><div></div></div>
+  <div id="arrow">➤</div>
+  <div id="joy">
+    <svg viewBox="0 0 100 100"><path d="M50 5l7 10H43zM50 95l-7-10h14zM5 50l10-7v14zM95 50l-10 7V43z"/></svg>
+    <div id="knob"></div>
+  </div>
+  <div id="actions">
+    <button id="radarBtn" aria-label="Radar"><svg viewBox="0 0 32 32"><circle cx="16" cy="16" r="2.5" fill="#fff"/><path d="M10 22a8.5 8.5 0 010-12M22 10a8.5 8.5 0 010 12M6 26a14 14 0 010-20M26 6a14 14 0 010 20"/></svg><span id="radarCount"></span><small>RADAR</small></button>
+    <button id="dashBtn" aria-label="Lari"><svg viewBox="0 0 32 32"><path d="M7 8l9 8-9 8M17 8l9 8-9 8"/></svg><small>LARI</small></button>
+    <button id="skillBtn" aria-label="Skill"><svg viewBox="0 0 32 32"><path d="M18 3L8 18h7l-2 11 11-16h-7z"/></svg><span id="skillCount"></span><small id="skillName">SKILL</small></button>
+    <button id="atkBtn" aria-label="Tebas"><svg viewBox="0 0 32 32"><path d="M27 5l-2 7-12 12-5-5L20 7zM6 17l9 9M9 23l-5 5"/></svg><small>TEBAS</small></button>
+  </div>
+</div>
+
+<div id="toast"><span id="nMsg"></span><b id="timer"></b></div>
+
+<div id="themes" class="hidden">
+  <div>
+    <h3>Tema Notifikasi</h3>
+    <div id="themeList"></div>
+    <button id="themeClose">Selesai</button>
+  </div>
+</div>
+
+<div id="pause" class="hidden">
+  <div class="pbox">
+    <header><h2>JEDA</h2><small id="pLevel"></small></header>
+    <div class="pbody">
+      <div class="pinfo">
+        <img id="pFace" alt="">
+        <div class="pstats">
+          <div><span>Koin</span><b id="pCoin"></b></div>
+          <div><span>Nyawa</span><b id="pHp"></b></div>
+          <div><span>Radar</span><b id="pRadar"></b></div>
+          <div><span>Waktu</span><b id="pTime"></b></div>
+        </div>
+        <p id="pTip"></p>
+      </div>
+      <div class="pmenu">
+        <button id="resumeBtn">Lanjutkan</button>
+        <button id="retryBtn">Ulangi level</button>
+        <div class="duo"><button id="pSound"></button><button id="pQuality"></button></div>
+        <button id="pTheme">Tema notifikasi</button>
+        <button id="quitBtn">Kembali ke lobi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="menu">
+  <div id="embers"></div>
+  <header>
+    <div class="logo"><small>Petualangan</small><h1>Koin Tersembunyi</h1></div>
+    <div class="tools">
+      <button id="shopBtn" title="Toko">Toko <b id="wallet">0</b></button>
+      <div class="badge">Level <b id="bestLevel">1</b></div>
+      <button id="qualityBtn" title="Kualitas grafik"></button>
+      <button id="soundBtn" title="Suara"></button>
+      <button id="fullBtn" title="Layar penuh">⛶</button>
+      <button id="themeBtn" title="Tema notifikasi" aria-label="Tema notifikasi"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16v-5a6 6 0 0112 0v5l2 2H4zM10 21h4"/></svg></button>
+      <button id="helpBtn" title="Cara bermain">?</button>
+    </div>
+  </header>
+  <aside id="info">
+    <small id="charRole"></small>
+    <h2 id="charName"></h2>
+    <p id="charDesc"></p>
+    <div id="stats"></div>
+    <p id="charSkill"></p>
+  </aside>
+  <section id="stage">
+    <div class="rays"></div>
+    <div id="bigName" aria-hidden="true"></div>
+    <div class="platform"><i></i><canvas id="runes" width="512" height="512"></canvas></div>
+    <img id="heroArt" alt="">
+    <div id="views" role="group" aria-label="Lihat karakter dari sisi"></div>
+  </section>
+  <aside id="maps">
+    <h3>Peta</h3>
+    <div id="levels" aria-label="Pilih level"></div>
+  </aside>
+  <footer>
+    <nav id="chars" aria-label="Pilih karakter"></nav>
+    <button id="playBtn"><b>MAIN</b><span id="playSub"></span></button>
+  </footer>
+  <div id="shop" class="hidden"><div>
+    <h3>Toko</h3>
+    <small>Koin kamu: <b id="shopCoins">0</b></small>
+    <div id="shopList"></div>
+    <button id="shopClose">Selesai</button>
+  </div></div>
+  <div id="help" class="hidden"><div>
+    <h3>Cara bermain</h3>
+    <p>Temukan koin yang tersembunyi di balik benda besar, di dalam semak atau peti, dan terkubur di tanah. Setelah target tercapai, masuklah ke portal. Setiap 3 level ada penjaga yang harus dikalahkan dulu.</p>
+    <p><b>PC:</b> WASD/panah gerak · Spasi/klik tebas · F skill · E radar · Shift lari · scroll zoom</p>
+    <p><b>HP:</b> geser di layar untuk bergerak, tombol di kanan untuk aksi</p>
+    <button id="helpClose">Mengerti</button>
+  </div></div>
+</div>
+
+<div id="intro">
+  <div class="beam"></div>
+  <div class="title"><small>Petualangan</small><h1><span>Koin</span> <span>Tersembunyi</span></h1></div>
+  <div id="cast"></div>
+  <p>Ketuk untuk mulai</p>
+</div>
+
+<div id="splash" class="hidden">
+  <img id="splashImg" alt="">
+  <div><small id="splashLv"></small><h2 id="splashMap"></h2><p id="splashTip"></p><i></i></div>
+</div>
+
+<div id="rotate">
+  <div class="phone"></div>
+  <h2>Putar HP ke posisi landscape</h2>
+  <p id="rotateMsg">Game ini dimainkan dengan layar mendatar.</p>
+  <button id="rotateBtn">Putar otomatis</button>
+</div>
+
+<div id="dialog" class="screen hidden">
+  <div class="card">
+    <img id="dlgImg" alt="">
+    <h2 id="dlgTitle"></h2>
+    <p id="dlgText"></p>
+    <button id="dlgOk" class="primary"></button>
+    <button id="dlgAlt" class="ghost">Ke menu</button>
+  </div>
+</div>
+
+<script src="js/three.min.js"></script>
+<script src="js/assets.js"></script>
+<script src="js/lobby-art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/portal.js"></script>
+<script src="js/hero.js"></script>
+<script src="js/boss.js"></script>
+<script src="js/progress.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
