@@ -196,3 +196,18 @@
   #charSkill{margin-top:5px;font-size:10px}
   #shopList{gap:5px;margin:6px 0}#shopList>div{padding:4px 8px}
 }
+
+/* pergantian karakter: lenyap ke cahaya lalu muncul lagi */
+#heroArt{transform-origin:50% 55%}
+#stage.leave #heroArt{scale:0;opacity:0;transition:scale .23s ease-in,opacity .23s ease-in}
+#stage.swap #heroArt.turn{animation:emerge .45s cubic-bezier(.2,1.35,.4,1),float 3.6s .45s ease-in-out infinite}
+@keyframes emerge{from{scale:0;opacity:0}to{scale:1;opacity:1}}
+#skins{position:absolute;left:50%;top:0;translate:-50% 0;display:flex;gap:4px;z-index:3;padding:4px;border-radius:12px;background:rgba(4,7,18,.75);white-space:nowrap}
+#skins button{display:flex;flex-direction:column;align-items:center;min-width:64px;padding:4px 8px;border:1px solid transparent;border-radius:9px;background:none;line-height:1.25}
+#skins b{font-size:11px;color:var(--skin)}#skins small{font-size:9px;opacity:.75}
+#skins button.sel{border-color:var(--skin);background:#ffffff14}
+#skins button.locked b{opacity:.6}
+#stage #heroArt{height:min(70%,500px)}
+@media (max-height:500px){#skins{gap:2px;padding:2px}#skins button{min-width:46px;padding:2px 4px}#skins b{font-size:9px}#skins small{font-size:7px}#stage #heroArt{height:68%}}
+/* pilihan skin: kolom di sisi kiri panggung, tidak tertutup notifikasi */
+#skins{left:0;top:42%;translate:0 -50%;flex-direction:column}

@@ -4,41 +4,75 @@ window.Hero = (() => {
   const CW = 368, CH = 272, STAND = 236, FOOT = 8, COLS = 6, HEIGHT = 3.05;
   const COLOR = { ksatria: 0x55c8ff, bayangan: 0xff4d5e, penyihir: 0xb47bff, putih: 0xffd24d, merah: 0xff6fbf };
 
-  function create(id, image) {
+  function create(id, image, skin = 0) {
+    const tier = Skin.LIST[skin] || Skin.LIST[0], color = tier.color || COLOR[id] || 0x6fd6ff;
     const tex = new T.Texture(image); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4; tex.needsUpdate = true;
     const sy = HEIGHT * CH / STAND, sx = sy * CW / CH;
     const mk = extra => {
       const s = new T.Sprite(new T.SpriteMaterial(Object.assign({ map: tex, alphaTest: .3, toneMapped: false, fog: false }, extra)));
       s.center.set(.5, FOOT / CH); s.scale.set(sx, sy, 1); return s;
     };
-    const body = mk(), ghost = mk({ transparent: true, opacity: .36, depthFunc: T.GreaterDepth, depthWrite: false });
+    const body = mk(), ghost = mk({ transparent: true, opacity: .68, depthFunc: T.GreaterDepth, depthWrite: false });
     ghost.renderOrder = 10;
     const root = new T.Group(); root.add(body, ghost);
+    // skin yang terbuka lewat level punya lingkaran cahaya dan percikan
+    let ring = null, sparks = null;
+    if (skin) {
+      const glow = o => Object.assign({ color, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }, o);
+      ring = new T.Mesh(new T.RingGeometry(.72, .98, 6).rotateX(-PI / 2), new T.MeshBasicMaterial(glow({ opacity: .55, side: T.DoubleSide })));
+      ring.position.y = .06; root.add(ring);
+      const n = skin * 5, geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3));
+      sparks = new T.Points(geo, new T.PointsMaterial(glow({ map: World.glowTex(), size: .26 })));
+      sparks.frustumCulled = false; root.add(sparks);
+    }
 
-    let row = 0, flip = false, walk = 0;
+    let row = 0, flip = false, walk = 0, amp = 0, lean = 0, turn = 0;
     function frame(col) {
       tex.repeat.set((flip ? -1 : 1) / COLS, 1 / 3);
       tex.offset.set((col + (flip ? 1 : 0)) / COLS, 1 - (row + 1) / 3);
     }
-    // swing: 0..1 selama menebas (-1 = tidak)
-    function pose(dt, time, moving, run, swing, dx, dz) {
+    const ease = (dt, k) => 1 - Math.exp(-k * dt);
+    // swing: 0..1 selama menebas (-1 = tidak); pace: kecepatan gerak dibanding normal. true = kaki menapak
+    function pose(dt, time, moving, run, swing, dx, dz, pace = 1) {
+      const oldRow = row, oldFlip = flip, oldStep = walk | 0;
       // baris: 0 depan, 1 samping, 2 belakang (gambar samping menghadap kanan)
-      if (Math.abs(dx) > Math.abs(dz) * .85) { row = 1; flip = dx < 0; } else { row = dz >= 0 ? 0 : 2; flip = false; }
-      walk = moving ? walk + dt * (run ? 14 : 9) : 0;
-      const step = moving ? (walk | 0) % 4 : -1;
-      frame(swing >= 0 ? 5 : step + 1);
-      const bob = moving ? Math.abs(Math.sin(walk * PI / 2)) * .1 : 0;
-      const breathe = moving ? 0 : Math.sin(time * 2.6) * .012;
-      let lean = moving && row === 1 ? (flip ? 1 : -1) * (run ? .09 : .035) : moving ? Math.sin(walk * PI / 2) * .035 : 0;
-      if (swing >= 0) lean = (row === 1 ? (flip ? 1 : -1) * .2 : (dz < 0 ? .16 : -.16)) * Math.sin(Math.min(1, swing) * PI);
-      for (const s of [body, ghost]) { s.material.rotation = lean; s.scale.set(sx, sy * (1 + breathe), 1); s.position.y = bob; }
+      // ambang berbeda saat masuk/keluar pose samping, supaya tidak berkedip saat jalan serong
+      if (Math.abs(dx) > Math.abs(dz) * (row === 1 ? .7 : 1)) { row = 1; flip = dx < 0; } else { row = dz >= 0 ? 0 : 2; flip = false; }
+      if (row !== oldRow || flip !== oldFlip) turn = 1;
+      turn *= Math.exp(-16 * dt);
+      walk = moving ? walk + dt * 10.5 * Math.max(.6, Math.min(pace, 1.7)) : 0;
+      amp += ((moving ? 1 : 0) - amp) * ease(dt, 11); // mulai dan berhenti tidak mendadak
+      frame(swing >= 0 ? 5 : moving ? (walk | 0) % 4 + 1 : 0);
+      const phase = walk / 4 * PI * 2, stride = Math.sin(phase) * amp;
+      const lift = Math.abs(Math.sin(phase)) * amp, bob = lift * .16;
+      // membal: memanjang di udara, memadat saat menapak; diam tetap bernapas
+      let stretch = (lift - .55 * amp) * .09 + Math.sin(time * 2.6) * .018 * (1 - amp);
+      let want = (row === 1 ? (flip ? 1 : -1) * (run ? .12 : .06) : 0) * amp;
+      if (swing >= 0) {
+        const s = Math.sin(Math.min(1, swing) * PI);
+        want = (row === 1 ? (flip ? 1 : -1) * .24 : (dz < 0 ? .18 : -.18)) * s; stretch = s * .08;
+      }
+      lean += (want - lean) * ease(dt, 14);
+      const tilt = lean + (row === 1 ? 0 : stride * .085);
+      const w = sx * (1 - stretch * .8) * (1 - turn * .2), h = sy * (1 + stretch);
+      for (const s of [body, ghost]) { s.material.rotation = tilt; s.scale.set(w, h, 1); s.position.set(row === 1 ? 0 : stride * .06, bob, 0); }
+      if (ring) {
+        ring.rotation.y = time * 1.4; ring.scale.setScalar(1 + Math.sin(time * 3) * .06);
+        const p = sparks.geometry.attributes.position, n = p.count;
+        for (let i = 0; i < n; i++) { const k = (i / n + time * .45) % 1, a = i * 2.4 + time; p.setXYZ(i, Math.cos(a) * .85, k * 2.3, Math.sin(a) * .5); }
+        p.needsUpdate = true;
+      }
+      return moving && (walk | 0) !== oldStep && (walk | 0) % 2 === 0;
     }
-    // animasi terhisap portal
-    function warp(spin, size) {
-      for (const s of [body, ghost]) { s.material.rotation = spin * spin * 14; s.scale.set(sx * size, sy * size, 1); s.position.y = spin * 1.4; }
+    // ukuran 1..0 saat hilang bersama portal (tanpa berputar)
+    function warp(size) {
+      for (const s of [body, ghost]) { s.material.rotation = 0; s.scale.set(sx * size, sy * size, 1); s.position.set(0, 0, 0); }
+      body.visible = ghost.visible = size > .01;
+      if (ring) ring.visible = sparks.visible = false;
     }
     pose(0, 0, false, false, -1, 0, 1);
-    return { root, pose, warp, color: COLOR[id] || 0x6fd6ff, dispose: () => { tex.dispose(); body.material.dispose(); ghost.material.dispose(); } };
+    return { root, pose, warp, color, dispose: () => { tex.dispose(); body.material.dispose(); ghost.material.dispose(); for (const o of [ring, sparks]) if (o) { o.geometry.dispose(); o.material.dispose(); } } };
   }
 
   // ---------- efek tebasan: bulan sabit yang menyapu ----------

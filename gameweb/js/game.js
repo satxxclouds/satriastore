@@ -16,6 +16,7 @@
   const save = { max: 1, char: 0, notif: 0, coins: 0, quality: matchMedia('(pointer:coarse)').matches ? 0 : 1 };
   try { Object.assign(save, JSON.parse(localStorage.getItem('koin-save') || '{}')); } catch (e) {}
   Progress.prepare(save);
+  save.skin = save.skin || {};
   const persist = () => { try { localStorage.setItem('koin-save', JSON.stringify(save)); } catch (e) {} };
 
   // ---------- renderer ----------
@@ -51,8 +52,10 @@
 
   // ---------- pemain ----------
   const SWING = .34; // lama ayunan pedang (detik)
+  const skinOpen = n => UNLOCK_ALL || save.max >= Skin.LIST[n].level;
+  const skinOf = id => { const n = save.skin[id] | 0; return Skin.LIST[n] && skinOpen(n) ? n : 0; };
   function makePlayer(c) {
-    const model = Hero.create(c.id, images[c.id]);
+    const n = skinOf(c.id), model = Hero.create(c.id, Skin.atlas(images[c.id], c.id, n), n);
     const shadow = new T.Mesh(new T.CircleGeometry(.65, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: 0, transparent: true, opacity: .35, depthWrite: false }));
     shadow.position.y = .07;
     const g = new T.Group(); g.add(model.root, shadow);
@@ -62,7 +65,9 @@
   function drawPlayer(moving, dt) {
     const p = P, root = p.model.root;
     p.swingT = Math.max(0, p.swingT - dt);
-    p.model.pose(dt, time, moving, p.dash > 0, p.swingT > 0 ? 1 - p.swingT / SWING : -1, p.dx, p.dz);
+    const pace = Math.hypot(vel.x, vel.z) / p.c.speed;
+    const step = p.model.pose(dt, time, moving, p.dash > 0, p.swingT > 0 ? 1 - p.swingT / SWING : -1, p.dx, p.dz, pace);
+    if (step && state === 'play' && world.theme !== 2) burst(p.x - p.dx * .3, .15, p.z - p.dz * .3, 0xd8cdb4, 2);
     const float = world.theme === 2 ? .12 + Math.sin(time * 2) * .08 : 0;
     const lunge = p.swingT > 0 ? Math.sin(p.swingT / SWING * Math.PI) * .25 : 0;
     root.position.set(p.dx * lunge, .06 + float, p.dz * lunge);
@@ -456,22 +461,27 @@
     P.inv = 0; Sound.sfx.warp(); $('arrow').style.display = 'none'; $('sense').style.display = 'none'; hideIsland();
     resetJoy();
   }
-  // animasi terhisap: karakter berputar, mengecil, lalu layar berkilat
+  // karakter melangkah ke tengah portal, lalu portal mengecil dan karakter ikut lenyap
   function updateEnter(dt) {
-    enterT += dt; time += dt; World.uTime.value = time;
+    const before = enterT; enterT += dt; time += dt; World.uTime.value = time;
     for (const u of world.updaters) u(time, dt);
     portal.update(time, dt);
-    const k = Math.min(enterT / 1.5, 1), m = Math.min(k * 2, 1);
-    P.x = enterFrom.x + (portal.x - enterFrom.x) * m; P.z = enterFrom.z + (portal.z + .25 - enterFrom.z) * m;
-    drawPlayer(false, dt);
-    const spin = Math.max(0, k - .25) / .75, size = 1 - spin * spin;
-    P.model.warp(spin, Math.max(size, .02)); P.model.root.visible = true;
-    if (enterT < .1) burst(portal.x, 1.4, portal.z + .3, 0x8fe6ff, 6);
+    const m = Math.min(enterT / .5, 1), walkIn = m * m * (3 - 2 * m);
+    P.x = enterFrom.x + (portal.x - enterFrom.x) * walkIn; P.z = enterFrom.z + (portal.z + .25 - enterFrom.z) * walkIn;
+    drawPlayer(m < 1, dt);
+    const k = Math.max(0, Math.min((enterT - .6) / .9, 1)), size = 1 - k * k * k;
+    const swell = 1 + Math.sin(Math.min(1, k / .35) * Math.PI) * .07 * (k < .35), s = Math.max(size * swell, .001);
+    P.model.warp(s); P.model.root.visible = true;
+    P.g.position.y = (1 - size) * 2; P.g.scale.set(1, 1, 1);
+    P.g.children[1].scale.setScalar(size); // bayangan
+    portal.g.scale.setScalar(s); portal.g.position.set(portal.x, (1 - size) * 2, portal.z);
+    portal.g.visible = size > .01;
+    if (before < 1.5 && enterT >= 1.5) { burst(portal.x, 2, portal.z + .2, 0x8fe6ff, 16); ringFx(portal.x, portal.z, 4, 0x8fe6ff, .45); }
     updateFx(dt);
-    camera.position.lerp(camPos.set(portal.x, 9, portal.z + 9), 1 - Math.exp(-2.5 * dt));
+    camera.position.lerp(camPos.set(portal.x, 10, portal.z + 10), 1 - Math.exp(-2.5 * dt));
     camera.lookAt(portal.x, 1.6, portal.z);
-    $('flash').style.opacity = Math.max(0, (k - .65) / .35);
-    if (enterT >= 1.6) win();
+    $('flash').style.opacity = Math.max(0, (enterT - 1.65) / .35);
+    if (enterT >= 2.1) win();
   }
   function updateFx(dt) {
     for (let i = fx.length - 1; i >= 0; i--) {
@@ -530,7 +540,7 @@
   $('pQuality').onclick = () => { save.quality = save.quality ? 0 : 1; persist(); pixelScale = 1; resize(); pauseLabels(); };
   $('quitBtn').onclick = () => toMenu();
   function toMenu() {
-    state = 'menu'; clearExtras(); Sound.stopAmbient(); $('timer').textContent = ''; $('themes').classList.add('hidden');
+    state = 'menu'; clearExtras(); Sound.stopAmbient(); Sound.ambient(6); $('timer').textContent = ''; $('themes').classList.add('hidden');
     $('dialog').classList.add('hidden'); $('pause').classList.add('hidden'); hideIsland(); $('hud').classList.add('hidden'); $('menu').classList.remove('hidden'); $('flash').style.opacity = 0; selLevel = 0; backdrop = -1; buildMenu();
   }
 
@@ -675,10 +685,18 @@
     selLevel = Math.min(selLevel || save.max, open);
     const c = CHARS[save.char];
     $('menu').dataset.hero = c.id;
-    if ($('menu').dataset.shown !== c.id) {
-      $('menu').dataset.shown = c.id; setView(0); viewHold = 0;
-      $('stage').classList.remove('swap'); void $('stage').offsetWidth; $('stage').classList.add('swap');
+    const shown = `${c.id}:${peek ?? skinOf(c.id)}`;
+    if ($('menu').dataset.shown !== shown) {
+      // gambar lama mengecil ke dalam cahaya, lalu yang baru muncul
+      const first = !$('menu').dataset.shown, stage = $('stage');
+      $('menu').dataset.shown = shown; viewHold = 0; clearTimeout(swapT);
+      stage.classList.remove('swap'); if (!first) stage.classList.add('leave');
+      swapT = setTimeout(() => {
+        setView(0); stage.classList.remove('leave'); stage.classList.add('swap');
+        swapT = setTimeout(() => stage.classList.remove('swap'), 600);
+      }, first ? 0 : 240);
     }
+    buildSkins(c);
     $('charName').textContent = $('bigName').textContent = c.name;
     $('charRole').textContent = ROLES[save.char];
     $('charDesc').textContent = c.desc;
@@ -692,7 +710,7 @@
       // potret wajah
       cv.width = cv.height = 176; cv.getContext('2d').drawImage(faceImg[h.id], 0, 0, 176, 176);
       sp.textContent = h.name; b.append(cv, sp); b.className = i === save.char ? 'sel' : '';
-      b.onclick = () => { if (save.char === i) return; save.char = i; persist(); Sound.init(); Sound.sfx.select(); buildMenu(); };
+      b.onclick = () => { if (save.char === i) return; save.char = i; peek = null; persist(); Sound.init(); Sound.sfx.select(); buildMenu(); };
       $('chars').append(b);
     });
 
@@ -719,13 +737,33 @@
   }
   // pose karakter di panggung: berganti sendiri, bisa dipilih
   const VIEWS = ['Depan', 'Samping', 'Belakang', 'Serang'];
-  let view = 0, viewHold = 0;
+  let view = 0, viewHold = 0, peek = null, swapT = 0, artToken = 0;
   function setView(n) {
     view = n;
-    const c = CHARS[save.char], img = $('heroArt');
-    img.src = A.show[c.id][n]; img.alt = `${c.name}, ${VIEWS[n]}`;
-    img.classList.remove('turn'); void img.offsetWidth; img.classList.add('turn');
+    const c = CHARS[save.char], img = $('heroArt'), token = ++artToken;
+    Skin.art(A.show[c.id][n], c.id, peek ?? skinOf(c.id), n).then(src => {
+      if (token !== artToken) return;
+      img.src = src; img.alt = `${c.name}, ${VIEWS[n]}`;
+      img.classList.remove('turn'); void img.offsetWidth; img.classList.add('turn');
+    });
     [...$('views').children].forEach((b, i) => b.classList.toggle('sel', i === n));
+  }
+  // skin bisa dilihat walau terkunci, tapi baru bisa dipakai setelah levelnya tercapai
+  function buildSkins(c) {
+    const box = $('skins'), seen = peek ?? skinOf(c.id); box.innerHTML = '';
+    Skin.LIST.forEach((t, i) => {
+      const b = document.createElement('button'), open = skinOpen(i);
+      b.innerHTML = `<b>${t.name}</b><small>${!open ? `Level ${t.level}` : i === skinOf(c.id) ? 'Dipakai' : 'Pakai'}</small>`;
+      b.className = (i === seen ? 'sel' : '') + (open ? '' : ' locked');
+      b.style.setProperty('--skin', t.color ? Skin.css(t.color) : 'var(--aura)');
+      b.onclick = () => {
+        Sound.init(); Sound.sfx.select();
+        if (open) { save.skin[c.id] = i; peek = null; persist(); }
+        else { peek = i; toast(`Skin ${t.name} · terbuka di level ${t.level}`, 'info'); }
+        buildMenu();
+      };
+      box.append(b);
+    });
   }
   VIEWS.forEach((v, i) => {
     const b = document.createElement('button'); b.textContent = v;
@@ -760,7 +798,7 @@
     if ($('intro').classList.contains('hidden') || introStep === 2) return;
     Sound.init();
     if (!introStep) { finishIntro(); return; }
-    introStep = 2; Sound.sfx.portal(); if (isTouch) goLandscape();
+    introStep = 2; Sound.ambient(6); Sound.sfx.portal(); if (isTouch) goLandscape();
     $('intro').classList.add('out'); $('menu').classList.add('enter');
     setTimeout(() => $('intro').classList.add('hidden'), 650);
   }
@@ -834,6 +872,8 @@
     }
   });
   addEventListener('keyup', e => { keys[e.code] = false; });
+  // sebagian HP menghentikan audio; sentuhan berikutnya menyalakannya lagi
+  addEventListener('pointerdown', () => { if (!$('intro').classList.contains('hidden')) return; Sound.init(); });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   addEventListener('wheel', e => { zoom = T.MathUtils.clamp(zoom + e.deltaY * .001, .7, 1.4); }, { passive: true });
@@ -902,7 +942,7 @@
     const speed = P.c.speed * boost * (zone === 'sand' ? .45 : 1);
     let tx = moving ? ix * speed : 0, tz = moving ? iz * speed : 0;
     if (!moving && P.dash > 0) { tx = P.dx * speed; tz = P.dz * speed; }
-    const grip = zone === 'ice' ? 1 - Math.exp(-2.2 * dt) : 1; // es: licin, ada sisa luncuran
+    const grip = zone === 'ice' ? 1 - Math.exp(-2.2 * dt) : 1 - Math.exp(-16 * dt); // es: licin, ada sisa luncuran
     vel.x += (tx - vel.x) * grip; vel.z += (tz - vel.z) * grip;
     if (Math.hypot(vel.x, vel.z) > .05) move(vel.x * dt, vel.z * dt);
     if (zone === 'lava') hurt(P.x - P.dx, P.z - P.dz);

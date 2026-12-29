@@ -1,0 +1,81 @@
+/* koin terbang & +1 */
+.flycoin,.plus{position:fixed;left:0;top:0;pointer-events:none;z-index:7}
+.flycoin{width:16px;height:16px;margin:-8px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6bf,#ffc21c 55%,#a86f00);border:2px solid #ffe58a;}
+.plus{font-weight:700;font-size:16px;color:#ffe27a;text-shadow:0 1px 3px #000;translate:-50% -50%}
+.coins{position:relative}
+.coins.bump{animation:bump .4s}
+@keyframes bump{40%{scale:1.3;color:#ffd35a}}
+#coinBar{height:6px;margin-top:4px;border-radius:6px;background:#0008;overflow:hidden}
+#coinBar b{display:block;height:100%;width:0;background:linear-gradient(90deg,#e99a00,#ffe77a);transition:width .4s}
+
+/* ===== Analog ===== */
+#joy{position:fixed;left:calc(98px + env(safe-area-inset-left));top:calc(100% - 94px - env(safe-area-inset-bottom));width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;display:none;pointer-events:none;opacity:.75;
+  background:radial-gradient(circle,#0b1433aa 40%,#1d347788 70%);border:2px solid #9cc0ff88;box-shadow:0 0 20px #0008,inset 0 0 22px #4f86ff55}
+#joy.show{display:block}
+#joy.active{opacity:1;border-color:#cfe1ff}
+#joy svg{position:absolute;inset:0;width:100%;height:100%;fill:#cfe1ffaa}
+#knob{position:absolute;left:36px;top:36px;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 36% 30%,#fff,#9fc0ff 45%,#3a62c4);box-shadow:0 5px 12px #000a;border:2px solid #fff9}
+
+/* ===== Tombol aksi: tebas besar, lari & radar melingkar di sekitarnya ===== */
+#actions{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));width:184px;height:176px}
+#actions button{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;padding:0;--cd:0;--c:#7fb0ff;
+  background:radial-gradient(circle at 50% 30%,#35549e,#111c45 70%);border:3px solid var(--c);box-shadow:0 5px 14px #0009,inset 0 0 14px #ffffff22;transition:transform .08s}
+#actions button::before{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(#000b calc(var(--cd)*1turn),transparent 0);z-index:1}
+#actions button:active{transform:scale(.9);filter:brightness(1.35)}
+#actions svg{width:52%;height:52%;fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#actions #atkBtn{width:96px;height:96px;right:0;bottom:0;--c:#ffd35a;background:radial-gradient(circle at 50% 30%,#d97a1e,#6a2406 75%)}
+#actions #dashBtn{width:66px;height:66px;right:110px;bottom:2px}
+#actions #radarBtn{width:66px;height:66px;right:14px;bottom:108px;--c:#5ef0d0}
+#actions #radarBtn.empty{filter:grayscale(1) brightness(.6)}
+#radarCount{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;text-shadow:0 1px 4px #000;pointer-events:none}
+#actions small{position:absolute;bottom:-9px;left:50%;translate:-50% 0;z-index:2;font-size:10px;font-weight:800;white-space:nowrap;background:#070d22;border:1px solid var(--c);border-radius:8px;padding:0 6px}
+
+/* ===== Layar jeda ===== */
+#pause{position:fixed;inset:0;z-index:6;display:flex;overflow:auto;padding:10px;background:#040818cc;touch-action:pan-y;animation:fade .2s}
+.pbox{margin:auto;width:min(620px,100%);border-radius:24px;border:2px solid #ffd66b88;background:linear-gradient(160deg,#1a2a62,#090f28);box-shadow:0 20px 60px #000c,inset 0 0 40px #4f86ff22;overflow:hidden;animation:pop .35s cubic-bezier(.2,1.5,.4,1)}
+.pbox header{text-align:center;padding:10px 12px 8px;background:linear-gradient(90deg,transparent,#3b62d655,transparent);border-bottom:1px solid #ffd66b44}
+.pbox h2{font-family:'Cinzel',Georgia,serif;font-size:28px;letter-spacing:.2em;color:#ffd66b;line-height:1.2}
+.pbox header small{opacity:.85}
+.pbody{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:14px 18px}
+.pinfo{text-align:center}
+#pFace{width:88px;height:88px;border-radius:50%;object-fit:cover;object-position:top;border:3px solid #ffd66b;background:#000}
+.pstats{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+.pstats div{background:#0007;border:1px solid #ffffff1c;border-radius:12px;padding:5px}
+.pstats span{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.1em;opacity:.7}
+.pstats b{font-size:17px}
+#pTip{font-size:11.5px;opacity:.8;margin-top:8px;line-height:1.4}
+.pmenu{display:flex;flex-direction:column;gap:8px;justify-content:center}
+.pmenu button{padding:10px 14px;font-weight:700;font-size:14px;border-radius:14px}
+.pmenu #resumeBtn{font-size:18px;padding:13px;background:linear-gradient(#ffe88f,#e9940d);color:#3a2200;border:2px solid #fff1b8;box-shadow:0 4px 0 #8a4b00}
+.pmenu .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pmenu #quitBtn{border-color:#ff6b7d99;color:#ffb3bd}
+@media (max-width:520px){.pbody{grid-template-columns:1fr}}
+@media (max-height:420px){
+  .pbox header{padding:5px}.pbox h2{font-size:21px}.pbody{padding:9px 14px;gap:12px}
+  #pFace{width:58px;height:58px}.pstats{gap:5px;margin-top:5px}.pstats b{font-size:14px}.pstats div{padding:3px}#pTip{display:none}
+  .pmenu{gap:6px}.pmenu button{padding:7px}.pmenu #resumeBtn{font-size:16px;padding:9px}
+}
+@media (max-height:500px){
+  #joy{left:calc(90px + env(safe-area-inset-left));top:calc(100% - 82px - env(safe-area-inset-bottom));scale:.9}
+  #actions{width:164px;height:156px}
+  #actions #atkBtn{width:84px;height:84px}#actions #dashBtn{width:58px;height:58px;right:100px}#actions #radarBtn{width:58px;height:58px;right:13px;bottom:96px}
+}
+
+/* ===== Skill, bos, tutorial ===== */
+#actions #skillBtn{width:66px;height:66px;right:98px;bottom:84px;--c:#c79bff}
+#skillCount{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;font-size:19px;font-weight:800;text-shadow:0 1px 4px #000;pointer-events:none}
+#bossBar{position:fixed;left:50%;top:84px;translate:-50% 0;width:min(340px,40vw);text-align:center;pointer-events:none;text-shadow:0 1px 4px #000;font-size:12px}
+#bossBar i{display:block;height:10px;margin-top:3px;border-radius:6px;background:#000a;border:1px solid #ff9aa4;overflow:hidden}
+#bossBar s{display:block;height:100%;background:linear-gradient(90deg,#b3122e,#ff6a5a);transition:width .2s}
+#tut{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));translate:-50% 0;width:min(330px,44vw);padding:9px 12px;text-align:center;border-radius:12px;background:#070d22e8;border:1px solid #ffd66b88;font-size:13px;line-height:1.35;z-index:4}
+#tut small{color:#ffd66b;font-weight:800}
+#tut button{margin-top:6px;padding:4px 16px;font-size:12px;border-radius:8px}
+.stars{display:block;font-size:30px;color:#ffd35a;letter-spacing:4px;line-height:1.2}
+.goals{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;list-style:none;font-size:12px;margin-bottom:4px}
+.goals li{opacity:.45}.goals li.ok{opacity:1;color:#8ff0b4}
+#dialog{overflow:auto}#dialog .card{margin:auto;max-height:100%;overflow:auto}
+@media (max-height:500px){
+  #actions #skillBtn{width:58px;height:58px;right:90px;bottom:74px}
+  #bossBar{top:66px;font-size:11px}
+  #dialog .card{padding-top:8px;padding-bottom:8px}#dlgImg{display:none}#dialog h2{font-size:20px}#dlgText{font-size:13px;margin:4px 0}.stars{font-size:24px}
+}
